@@ -1,6 +1,7 @@
 # --- secrets ---------------------------------------------------------------
 .env
 .env.runtime
+.env.runtime.from-container
 config.yaml
 # backups made by scripts/config.sh (install moves a stray directory aside,
 # sync keeps a copy of the previous file)

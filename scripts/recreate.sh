@@ -4,9 +4,11 @@
 #   sudo ./scripts/recreate.sh          # recreate from the local image
 #
 # Why this exists: Portainer is only needed to *recreate* the container. The
-# stack's environment variables are already baked into the running container,
-# so we dump them to a root-only file and hand them to `docker run
-# --env-file`. That keeps secrets off the command line (no `ps`/history leak)
+# stack's environment variables are handed to `docker run --env-file`.
+# $ENVFILE is the SOURCE OF TRUTH: edit it, run this script, and the new
+# container uses the edited values. (An old container's env is only used to
+# seed $ENVFILE the first time; it is backed up to $ENVFILE.from-container and
+# never overwrites your edits.) That keeps secrets off the command line (no `ps`/history leak)
 # and never runs `docker compose`, which would substitute ${...} as empty.
 #
 # Safe: the state volume (lecture-notes-data) is untouched; only the container
@@ -45,23 +47,36 @@ if [ -d "$MOUNT_CFG" ]; then
 fi
 [ -n "$(image_created)" ] || die "image $IMAGE belum ada — build dulu: $HOST_DIR/scripts/build.sh"
 
-# 1. Capture the environment from the existing container (if any).
+# 1. Environment source of truth: $ENVFILE. The running container's env is only
+#    used to (a) seed $ENVFILE on the very first recreate and (b) keep a backup
+#    for comparison — it must NEVER overwrite manual edits to $ENVFILE.
+BACKUP_ENV="$ENVFILE.from-container"
 if docker inspect "$APP_NAME" >/dev/null 2>&1; then
   say "Membaca environment dari container yang ada"
   ENV_COUNT=$(docker inspect -f '{{len .Config.Env}}' "$APP_NAME" 2>/dev/null || echo 0)
   case "$ENV_COUNT" in ''|*[!0-9]*) ENV_COUNT=0 ;; esac
+  umask 077
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$APP_NAME" >"$BACKUP_ENV"
+  # PATH/HOSTNAME/PYTHON_* from the image are harmless to repeat, but keep the
+  # file readable and free of image-injected noise where possible.
+  grep -v -E '^(PATH|HOSTNAME|HOME|LANG|GPG_KEY|PYTHON_|PIP_|PATH=)' "$BACKUP_ENV" >"$BACKUP_ENV.tmp" || true
+  mv "$BACKUP_ENV.tmp" "$BACKUP_ENV"
+  chmod 600 "$BACKUP_ENV"
+  if [ -f "$ENVFILE" ]; then
+    # Warn if the edited file is missing a var the old container had.
+    for k in $(grep -o '^[A-Z_]*' "$BACKUP_ENV" | grep -v '^$' | sort -u); do
+      grep -q "^$k=" "$ENVFILE" || warn "$ENVFILE tidak punya $k (container lama punya) — cek dulu"
+    done
+    say "Memakai $ENVFILE sebagaimana adanya (env container lama dicadangkan di $BACKUP_ENV)"
+  else
+    mv "$BACKUP_ENV" "$ENVFILE"
+    chmod 600 "$ENVFILE"
+    say "Environment disalin dari container ke $ENVFILE (600, tidak masuk git)"
+  fi
   if [ "$ENV_COUNT" -lt 6 ]; then
     warn "container lama hanya punya $ENV_COUNT env var (mungkin dibuat tanpa secret)."
     warn "Pastikan $ENVFILE sudah benar sebelum melanjutkan."
   fi
-  umask 077
-  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$APP_NAME" >"$ENVFILE"
-  # PATH/HOSTNAME/PYTHON_* from the image are harmless to repeat, but keep the
-  # file readable and free of image-injected noise where possible.
-  grep -v -E '^(PATH|HOSTNAME|HOME|LANG|GPG_KEY|PYTHON_|PIP_|PATH=)' "$ENVFILE" >"$ENVFILE.tmp" || true
-  mv "$ENVFILE.tmp" "$ENVFILE"
-  chmod 600 "$ENVFILE"
-  say "Environment disimpan di $ENVFILE (600, tidak masuk git)"
 elif [ -f "$ENVFILE" ]; then
   warn "container $APP_NAME tidak ada; memakai $ENVFILE yang sudah tersimpan"
 else

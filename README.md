@@ -42,7 +42,7 @@ milik stack. `update.sh` menampilkan ringkasan state sebelum dan sesudah build.
 | Edit config.yaml | `sudo ./scripts/config.sh edit` |
 | Cek semua playlist punya URL | `sudo ./scripts/config.sh check` |
 | Jalankan CLI di container (state yang sama) | `sudo ./scripts/bot.sh run --playlist "<URL>" --force --limit 1` |
-| Recreate container tanpa Portainer | `./scripts/recreate.sh` (memakai ulang env dari container lama) |
+| Recreate container tanpa Portainer | `./scripts/recreate.sh` (memakai `$HOST_DIR/.env.runtime`; env container lama hanya dicadangkan ke `.env.runtime.from-container`) |
 | Ringkasan state | `sudo ./scripts/bot.sh state` |
 | Daftar tugas (tanpa LLM) | `./scripts/bot.sh assignments` · `--undated`, `--open`, `--json` |
 | Log | `docker logs --tail 50 -f lecture-notes-bot` |
