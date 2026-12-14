@@ -15,6 +15,7 @@ Kutipan di bawah adalah bagian-bagian transkrip yang menyebut tugas, kelompok, p
 - `due_date` **hanya** diisi bila ada **tanggal kalender eksplisit** ("10 Oktober 2026", "batas 20 November 2026"). Frasa relatif ("minggu ketiga", "minggu depan", "besok") → `due_date: null`, salin frasanya ke `due_text`.
 - Format `due_date`: `YYYY-MM-DD`.
 - `type`: salah satu dari `tugas`, `kuis`, `proyek`, `presentasi`, `laporan`, `praktikum`, `ujian`.
+- UTS, UAS, ujian tulis/lisan, dan kuis terjadwal **selalu** `ujian` — bukan `tugas`. Ujian masuk ke bagian "Ujian" di catatan, jadi jangan digabung dengan tugas yang dikumpulkan.
 - `confidence`: `high` (instruksi eksplisit), `medium` (jelas tetapi detail samar), `low` (meragukan).
 - `timestamp`: penanda `[H:MM:SS]` dari kutipan tempat tugas itu diucapkan, bila ada.
 - `text`: satu-dua kalimat Bahasa Indonesia yang padat, menyebut apa yang dikerjakan dan (bila ada) formatnya.

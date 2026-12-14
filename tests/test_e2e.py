@@ -191,11 +191,12 @@ class EndToEnd(unittest.TestCase):
             timeout=timeout,
         )
 
-    def test_dry_run_prints_embed_and_notes(self):
+    def test_dry_run_prints_the_note_without_an_embed(self):
         res = self.cli("run", "--playlist", PLAYLIST_URL, "--limit", "1", "--dry-run")
         out = res.stdout + res.stderr
         self.assertEqual(res.returncode, 0, out)
-        self.assertIn("EMBED", out)
+        self.assertIn("NOTES MESSAGE", out)
+        self.assertNotIn("EMBED", out)
         self.assertIn("## Rangkuman", out)
         self.assertIn("## Tugas", out)
         self.assertIn("minggu depan", out)

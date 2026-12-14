@@ -12,7 +12,8 @@ Jenis caption: {caption_kind} (bahasa: {caption_lang})
 
 Ingat:
 - Keluaran Bahasa Indonesia, istilah teknis tetap Inggris bila lazim.
-- Hanya tugas yang benar-benar diucapkan; lebih baik tidak mencantumkan daripada mengarang.
+- Rangkuman 2–4 paragraf; istilah teknis penting dijelaskan **di dalam paragraf**, bukan sebagai daftar terpisah.
+- Hanya tugas yang benar-benar diucapkan; lebih baik tidak mencantumkan daripada mengarang. Bila tidak ada tugas maupun ujian, `assignments` = `[]`.
 - `due_date` hanya tanggal kalender eksplisit, selain itu `null`.
 - Jangan menyebut slide, gambar, atau teks di layar.
 

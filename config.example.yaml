@@ -19,7 +19,7 @@ llm:
 
 discord:
   # Two webhooks, two channels.
-  # #notes    -> note embeds + note messages
+  # #notes    -> note messages (plain text, no embed)
   # #calendar -> assignment lists, .ics attachment, weekly PNG, reminders
   notes_webhook: "${DISCORD_NOTES_WEBHOOK}"
   calendar_webhook: "${DISCORD_CALENDAR_WEBHOOK}"

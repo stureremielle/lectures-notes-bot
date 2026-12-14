@@ -239,9 +239,10 @@ def process_video(ctx: Context, video: dict, playlist_name: str, limit_hit: bool
 
 def post_note(ctx: Context, record: dict) -> bool:
     note = record["note"]
-    embed = notes.build_embed(note, record)
     message = notes.render_notes_message(note, record)
-    ok = ctx.notes_hook.send_text_and_embeds(message, [embed])
+    # Plain text only: an embed attached to a multi-chunk message lands after the
+    # last chunk and reads as if it were dropped into the middle of the note.
+    ok = ctx.notes_hook.send_text(message)
     if ok:
         log.info("notes posted for %s", record.get("id"))
     else:
@@ -279,13 +280,12 @@ def post_calendar_snapshot(ctx: Context) -> None:
     path.write_text(
         A.build_ics(items, timezone_name=ctx.cfg.timezone_name, now=ctx.now()), encoding="utf-8"
     )
-    embed = {
-        "title": f"📅 {len(dated)} tenggat tercatat",
-        "description": f"{A.undated_count(items)} tugas tanpa tanggal tidak dimasukkan.",
-        "color": 0x2980B9,
-        "footer": {"text": "Impor berkas .ics ini ke kalender pribadi Anda."},
-    }
-    ctx.calendar_hook.send_files([path], content=f"Berkas kalender `{name}`", embeds=[embed])
+    content = (
+        f"🗓️ Berkas kalender `{name}` — {len(dated)} tenggat tercatat, "
+        f"{A.undated_count(items)} tugas tanpa tanggal tidak dimasukkan.\n"
+        "Impor berkas `.ics` ini ke kalender pribadi Anda."
+    )
+    ctx.calendar_hook.send_files([path], content=content)
 
 
 # ---------------------------------------------------------------------------

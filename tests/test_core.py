@@ -168,16 +168,54 @@ class TestNotes(unittest.TestCase):
         note = notes.normalise(self.RAW, {"id": "x", "playlist_title": "C"})
         body = notes.render_notes_body(note)
         self.assertEqual(notes.headers_of(note), ["Rangkuman", "Tugas"])
-        self.assertIn("diucapkan secara", body)
-        self.assertIn("slide", body)
+        # Key concepts are part of Rangkuman, with no separate label.
+        self.assertIn("- **heap** — struktur pohon dengan aturan urutan.", body)
+        self.assertNotIn("Istilah penting", body)
+        self.assertNotIn("Konsep kunci", body)
+        self.assertNotIn("Catatan: hanya tugas", body)
         self.assertEqual(body.count("## "), 2)
+
+    def test_exam_gets_its_own_section(self):
+        raw = {
+            "summary": "Kuliah menjelaskan aturan UTS.",
+            "assignments": [
+                {"text": "Kumpulkan laporan praktikum", "type": "tugas"},
+                {"text": "UTS 10 soal esai, dikerjakan pada berkas soal", "type": "ujian"},
+            ],
+        }
+        note = notes.normalise(raw, {"id": "x", "playlist_title": "AKS"})
+        body = notes.render_notes_body(note)
+        self.assertEqual(notes.headers_of(note), ["Rangkuman", "Tugas", "Ujian"])
+        tugas_part, ujian_part = body.split("## Ujian", 1)
+        self.assertIn("Kumpulkan laporan praktikum", tugas_part)
+        self.assertNotIn("UTS 10 soal esai", tugas_part)
+        self.assertIn("UTS 10 soal esai", ujian_part)
+        # Exams stay in the data: calendar, reminders and the CLI still see them.
+        self.assertEqual(len(note["assignments"]), 2)
+
+    def test_exam_only_lecture_has_no_tugas_section(self):
+        raw = {"summary": "S.", "assignments": [{"text": "UAS", "type": "ujian"}]}
+        note = notes.normalise(raw, {"id": "x"})
+        body = notes.render_notes_body(note)
+        self.assertEqual(notes.headers_of(note), ["Rangkuman", "Ujian"])
+        self.assertNotIn("## Tugas", body)
+        self.assertNotIn("Tidak ada tugas", body)
+
+    def test_no_tugas_no_ujian_writes_nothing(self):
+        raw = {"summary": "Kuliah hanya membahas teori."}
+        note = notes.normalise(raw, {"id": "x"})
+        body = notes.render_notes_body(note)
+        self.assertEqual(notes.headers_of(note), ["Rangkuman"])
+        self.assertNotIn("Tugas", body)
+        self.assertNotIn("Ujian", body)
 
     def test_empty_assignments(self):
         raw = dict(self.RAW, assignments=[])
         note = notes.normalise(raw, {"id": "x"})
         body = notes.render_notes_body(note)
-        self.assertIn("Tidak ada tugas", body)
-        self.assertEqual(notes.headers_of(note), ["Rangkuman", "Tugas"])
+        self.assertEqual(notes.headers_of(note), ["Rangkuman"])
+        self.assertNotIn("Tidak ada tugas", body)
+        self.assertNotIn("## Tugas", body)
 
     def test_bad_payload(self):
         self.assertIsNone(notes.normalise(None, {"id": "x"}))

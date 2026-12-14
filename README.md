@@ -140,9 +140,11 @@ tombol **Update the stack** di Portainer.
 
 ### Channel `#notes`
 
-1. **Embed** per kuliah: judul, mata kuliah, jumlah tugas, tag, potongan rangkuman.
-2. **Pesan catatan** (dipecah otomatis bila > 1900 karakter) yang isinya **tepat
-   dua header**:
+Satu pesan teks saja — **tanpa embed** (embed sempat muncul di tengah catatan
+saat pesannya dipecah, jadi dihapus; tautan YouTube ada di baris header).
+Isinya `## Rangkuman` yang sudah memuat penjelasan istilah teknis di dalam
+paragraf, lalu `## Tugas` dan `## Ujian` yang **muncul hanya bila ada isinya** —
+kuliah tanpa tugas berakhir setelah rangkuman, tanpa judul bagian kosong:
 
 ```markdown
 # 📚 Heap dan Hash Table
@@ -150,21 +152,25 @@ tombol **Update the stack** di Portainer.
 
 ## Rangkuman
 
-Kuliah membahas cara kerja heap sebagai struktur pohon near-complete …
-
-**Konsep kunci**
-
-- **heap** — struktur pohon yang menjaga urutan prioritas.
-- **hash table** — tabel fungsi hash dengan penanganan collision.
+Kuliah membahas cara kerja heap sebagai struktur pohon near-complete … Hash
+table menyimpan pasangan kunci-nilai di **hash table** dengan penanganan
+collision …
 
 ## Tugas
 
 - Implementasikan hash table dengan chaining
   _jenis: tugas · tenggat: minggu depan (belum dipastikan) · diucapkan pada 0:12:30_
 
-_Catatan: hanya tugas yang **diucapkan secara lisan** dalam kuliah yang terdeteksi.
-Berkas, slide, dan pengumuman tertulis tidak dibaca — periksa kembali sumber resmi dosen._
+## Ujian
+
+- UTS: 10 soal esai teori dan analisis, jawaban ditulis pada berkas soal
+  _jenis: ujian · tenggat: tidak disebutkan · diucapkan pada 0:03:56_
 ```
+
+Bagian mana yang muncul ditentukan oleh JSON model (`assignments` kosong → tidak
+ada bagian tugas sama sekali), bukan oleh template pemosting. Ujian **tidak**
+dicampur ke `## Tugas` karena bukan pekerjaan yang dikumpulkan, tetapi tetap
+tersimpan sebagai entri `type: ujian` sehingga ikut masuk pengingat dan kalender.
 
 Tidak ada header lain: tidak ada tabel definisi, tidak ada bagian rumus, tidak
 ada soal review.
@@ -444,7 +450,7 @@ calendar-image [--month YYYY-MM] [--out PATH] [--dry-run] [--no-discord]
 `--config PATH` bisa dipakai sebelum subcommand (default `config.yaml`,
 atau `LECTURE_BOT_CONFIG`).
 
-`--dry-run` mencetak embed + pesan catatan + daftar tugas alih-alih mem-posting,
+`--dry-run` mencetak pesan catatan + daftar tugas alih-alih mem-posting,
 dan tidak menulis state. `--no-discord` menjalankan pipeline penuh tanpa
 mengirim ke Discord.
 
@@ -459,7 +465,8 @@ mengirim ke Discord.
 3. **Map-reduce** bila transkrip > `notes.max_transcript_chars` (default 60 000):
    setiap potongan diringkas dulu dengan `prompts/condense.md`.
 4. **Satu panggilan LLM** dengan skema JSON ketat →
-   `{title, language, summary, key_concepts, tags, assignments}`.
+   `{title, language, summary, tags, assignments}` (istilah teknis sudah
+   dijelaskan di dalam `summary`; tidak ada daftar konsep terpisah).
 5. **Normalisasi** (bahasa dipaksa `id`, maks 10 tugas, tanggal tak valid → `null`,
    tipe tugas dipetakan) lalu **posting** ke Discord.
 
@@ -518,7 +525,7 @@ format tanggal Indonesia) dan `logging_setup.py` (log ber-timestamp ke stdout).
 |---|---|
 | `docker build -t lecture-notes-bot:latest .` | base `python:3.12-slim` (arm64 tersedia) |
 | `import` semua `src/*.py` | `python -c "import src.main"` |
-| `run --playlist URL --limit 1 --dry-run` | mencetak embed + catatan 2 header, tidak posting |
+| `run --playlist URL --limit 1 --dry-run` | mencetak catatan (tanpa embed), tidak posting |
 | `watch --all` start pertama | `baseline stamped, skipping all N existing videos`, 0 panggilan LLM |
 | `run --playlist URL --force --limit 1` | memproses 1 video, posting ke dua channel |
 | rerun tanpa `--force` | tidak ada yang baru |

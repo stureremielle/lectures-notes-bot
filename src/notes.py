@@ -3,7 +3,9 @@
 Two things are guaranteed here regardless of what the model says:
 
 * output is Indonesian (``language`` is forced to ``id``);
-* the notes body contains exactly two headers: ``## Rangkuman`` and ``## Tugas``.
+* the notes body always opens with ``## Rangkuman``, and adds ``## Tugas`` /
+  ``## Ujian`` only when the model actually returned those entries — an empty
+  ``assignments`` list produces no section at all.
 """
 
 from __future__ import annotations
@@ -35,10 +37,6 @@ def _course_of(video: dict) -> str:
     )
 
 MAX_ASSIGNMENTS = 10
-DISCLAIMER = (
-    "_Catatan: hanya tugas yang **diucapkan secara lisan** dalam kuliah yang terdeteksi. "
-    "Berkas, slide, dan pengumuman tertulis tidak dibaca — periksa kembali sumber resmi dosen._"
-)
 UNCLEAR = "(tidak jelas di transkrip)"
 CAPTION_KIND_ID = {
     "subtitles": "subtitle manual",
@@ -537,40 +535,48 @@ def normalise(raw: Optional[dict], video: dict, cfg=None) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 # Rendering
 # ---------------------------------------------------------------------------
+def _is_exam(item: dict) -> bool:
+    """Exams (UTS/UAS/kuis terjadwal) are not work to hand in — own section."""
+    return str(item.get("type") or "").lower() == "ujian"
+
+
 def render_notes_body(note: dict) -> str:
-    """Markdown body with exactly two headers: Rangkuman and Tugas."""
+    """Markdown body: Rangkuman, then Tugas / Ujian only when they exist.
+
+    Sections with nothing in them are omitted entirely — no empty heading, no
+    placeholder line. What appears is decided by the model's JSON, not by a
+    template: empty ``assignments`` means the note simply ends after Rangkuman.
+    """
     summary = (note.get("summary") or "").strip()
     concepts = note.get("key_concepts") or []
     lines: list[str] = ["## Rangkuman", ""]
     if summary:
         lines.append(summary)
         lines.append("")
-    elif concepts:
-        # Keep Rangkuman non-empty even if the model only returned concepts.
-        lines.append("Ringkasan lisan kuliah ini dipecah menjadi konsep kunci berikut.")
-        lines.append("")
     if concepts:
-        lines.append("**Konsep kunci**")
-        lines.append("")
+        # Legacy notes (and models that still return key_concepts despite the
+        # prompt): the terms belong to the Rangkuman, not a separate section.
         for c in concepts:
             term = c.get("term") or ""
             expl = c.get("explanation") or ""
-            if expl:
-                lines.append(f"- **{term}** — {expl}")
-            else:
-                lines.append(f"- **{term}**")
+            lines.append(f"- **{term}** — {expl}" if expl else f"- **{term}**")
         lines.append("")
-
-    lines.append("## Tugas")
-    lines.append("")
     assignments = note.get("assignments") or []
-    if not assignments:
-        lines.append("_Tidak ada tugas yang disebut secara lisan pada kuliah ini._")
-    else:
-        for a in assignments:
+    tasks = [a for a in assignments if not _is_exam(a)]
+    exams = [a for a in assignments if _is_exam(a)]
+
+    if tasks:
+        lines.append("## Tugas")
+        lines.append("")
+        for a in tasks:
             lines.append(_render_assignment_line(a))
-    lines.append("")
-    lines.append(DISCLAIMER)
+        lines.append("")
+    if exams:
+        lines.append("## Ujian")
+        lines.append("")
+        for a in exams:
+            lines.append(_render_assignment_line(a))
+        lines.append("")
     return "\n".join(lines).strip()
 
 
@@ -595,39 +601,13 @@ def _render_assignment_line(a: dict) -> str:
     return "\n".join(bits)
 
 
-def build_embed(note: dict, video: dict) -> dict:
-    course = _course_of(video)
-    title = note.get("title") or video.get("title") or "Catatan Kuliah"
-    url = video.get("webpage_url") or video.get("url")
-    n_assign = len(note.get("assignments") or [])
-    if n_assign:
-        task_line = f"{n_assign} tugas terdeteksi (lisan)"
-    else:
-        task_line = "tidak ada tugas yang disebut secara lisan"
-    tags = note.get("tags") or []
-    embed: dict = {
-        "title": _truncate(title, 250),
-        "color": 0x2ECC71 if n_assign else 0x3498DB,
-        "fields": [
-            {"name": "Mata kuliah", "value": _truncate(course, 250) or "-", "inline": True},
-            {"name": "Tugas", "value": _truncate(task_line, 250), "inline": True},
-        ],
-        "footer": {"text": _truncate(f"Catatan otomatis dari transkrip audio · {course}", 200)},
-    }
-    if url:
-        embed["url"] = url
-    summary = (note.get("summary") or "").strip()
-    if summary:
-        embed["description"] = _truncate(summary, 700)
-    if tags:
-        embed["fields"].append(
-            {"name": "Tag", "value": _truncate(" · ".join(f"`{t}`" for t in tags), 250), "inline": False}
-        )
-    return embed
-
-
 def render_notes_message(note: dict, video: dict) -> str:
-    """The full "note message": header line + body (two headers)."""
+    """The full "note message": header line (with the YouTube link) + body.
+
+    Plain message text only — no Discord embed. The embed used to be attached to
+    the last chunk of a long message, which made it land in the middle of the
+    note; the link in the header is what stays useful.
+    """
     course = _course_of(video)
     title = note.get("title") or video.get("title") or "Catatan Kuliah"
     url = video.get("webpage_url") or video.get("url") or ""
@@ -638,19 +618,8 @@ def render_notes_message(note: dict, video: dict) -> str:
 
 
 def render_dry_run(note: dict, video: dict) -> str:
-    """Printable preview used by ``--dry-run`` (shows both messages)."""
-    embed = build_embed(note, video)
-    out = ["=== EMBED (#notes) ===", json.dumps(embed, ensure_ascii=False, indent=2), ""]
-    out.append("=== NOTES MESSAGE (#notes) ===")
-    out.append(render_notes_message(note, video))
-    return "\n".join(out)
-
-
-def _truncate(text: str, limit: int) -> str:
-    text = text or ""
-    if len(text) <= limit:
-        return text
-    return text[: limit - 1].rstrip() + "…"
+    """Printable preview used by ``--dry-run``."""
+    return "\n".join(["=== NOTES MESSAGE (#notes) ===", render_notes_message(note, video)])
 
 
 def headers_of(note: dict) -> list[str]:
@@ -658,8 +627,6 @@ def headers_of(note: dict) -> list[str]:
 
 
 __all__ = [
-    "DISCLAIMER",
-    "build_embed",
     "condense_transcript",
     "generate_notes",
     "headers_of",

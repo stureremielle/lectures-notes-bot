@@ -366,7 +366,6 @@ def run_calendar_pass(
             {
                 "image": {"url": "attachment://calendar.png"},
                 "color": ACCENT_HEX,
-                "footer": {"text": "Hanya tugas yang diucapkan secara lisan yang terdeteksi."},
             }
         ],
     )

@@ -15,10 +15,6 @@ from typing import Iterable, Optional
 
 from .timeutil import BULAN_ID, WITA, format_date_id, parse_date
 
-DISCLAIMER_CAL = (
-    "_Hanya tugas yang diucapkan secara lisan dalam kuliah yang terdeteksi otomatis._"
-)
-
 TYPE_EMOJI = {
     "tugas": "📝",
     "kuis": "❓",
@@ -155,8 +151,6 @@ def render_list(
     lines: list[str] = [f"## {title}", ""]
     if not ordered:
         lines.append("_Belum ada tugas yang terdeteksi._")
-        lines.append("")
-        lines.append(DISCLAIMER_CAL)
         return "\n".join(lines)
 
     if limit and len(ordered) > limit:
@@ -203,9 +197,11 @@ def render_list(
         lines.append("")
 
     total = len(ordered)
-    lines.append(f"**Total:** {total} tugas")
-    lines.append("")
-    lines.append(DISCLAIMER_CAL)
+    n_exams = sum(1 for item in ordered if str(item.get("type") or "").lower() == "ujian")
+    if n_exams:
+        lines.append(f"**Total:** {total - n_exams} tugas · {n_exams} ujian")
+    else:
+        lines.append(f"**Total:** {total} tugas")
     return "\n".join(lines).strip()
 
 
